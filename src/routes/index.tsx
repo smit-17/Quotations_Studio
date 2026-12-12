@@ -376,7 +376,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
                 <thead className="bg-navy text-left text-xs text-primary-foreground">
                   <tr>
                     {(() => {
-                      const cols = [["Sr.", 3], ["Description & Link", 12], ["HSN", 7], ["Stone", 9], ["Type", 5.5], ["Shape", 6.5], ["Size", 9], ["Colour", 5.5], ["Clarity", 6.5], ["Cut / Pol / Sym", 12], ["Certificate", 8], ["Fluor.", 5.5], ["Wt/Pcs (ct)", 5], ["Pcs", 3.5], ["Total Wt (ct)", 5.5], ["Price/Ct", 5.5], [`Amount (${inv.currency})`, 6.5], ["", 9]] as const;
+                      const cols = [["Sr.", 3], ["Description & Link", 11], ["HSN", 7], ["Stone", 9], ["Type", 5.5], ["Shape", 6.5], ["Size", 9], ["Colour", 5.5], ["Clarity", 6.5], ["Cut / Pol / Sym", 11], ["Certificate", 8], ["Fluor.", 5.5], ["Wt/Pcs (ct)", 5], ["Pcs", 3.5], ["Total Wt (ct)", 5.5], ["Price/Ct", 5.5], [`Amount (${inv.currency})`, 7.5], ["", 11]] as const;
                       const sum = cols.reduce((a, [, w]) => a + w, 0);
                       return cols.map(([h, w], i) => (
                         <th key={i} style={{ width: `${(w / sum) * 100}%` }} className={`sticky top-0 z-10 bg-navy px-1 py-2 text-[11px] font-semibold leading-tight ${i >= 12 && i < 17 ? "text-right" : ""}`}>{h}</th>
