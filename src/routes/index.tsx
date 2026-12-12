@@ -91,6 +91,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmNew, setConfirmNew] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -254,6 +255,11 @@ function Studio({ onLogout }: { onLogout: () => void }) {
     if (await flush()) toast.success("Draft saved to cloud"); else toast.error("Draft not saved — please retry");
   };
   const duplicateCurrent = async () => { if (await switchTo({ ...invRef.current, id: uid(), invoiceNumber: `${invRef.current.invoiceNumber}-COPY`, rows: invRef.current.rows.map((r) => ({ ...r })), updatedAt: Date.now() }, true)) toast.success("Duplicated — now editing the copy"); };
+  const saveThenNew = async () => {
+    markDraftNext.current = true;
+    if (!(await flush())) { toast.error("Draft not saved — please retry"); return; }
+    await newInv();
+  };
   const newInv = async () => { if (await switchTo(newInvoice(defaults), true)) toast("New quotation started"); };
   const resetForm = async () => { if (await switchTo(newInvoice(defaults), true)) toast("Form reset"); };
   const openDraft = async (d: Invoice) => { setDraftsOpen(false); if (await switchTo(d, false)) toast.success(`Loaded ${d.invoiceNumber}`); };
@@ -307,7 +313,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
             </div>
             <Button variant="secondary" className="ml-auto lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu /> Menu</Button>
             <div className="ml-auto hidden grid-cols-7 gap-1.5 lg:grid">
-              <Tool icon={FilePlus} label="New" onClick={newInv} />
+              <Tool icon={FilePlus} label="New" onClick={() => setConfirmNew(true)} />
               <Tool icon={Save} label="Save draft" onClick={saveDraft} />
               <Tool icon={FolderOpen} label={`Drafts (${drafts.length})`} onClick={() => setDraftsOpen(true)} />
               <Tool icon={Copy} label="Duplicate" onClick={duplicateCurrent} />
@@ -470,6 +476,20 @@ function Studio({ onLogout }: { onLogout: () => void }) {
       <ManageOptions open={optsOpen} onOpenChange={setOptsOpen} />
       <CompanySettings open={settingsOpen} onOpenChange={setSettingsOpen} company={companyOf(inv)} terms={inv.terms} onApplyHere={applyHere} onSaveDefault={saveDefault} />
 
+      <AlertDialog open={confirmNew} onOpenChange={setConfirmNew}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start a new quotation?</AlertDialogTitle>
+            <AlertDialogDescription>Save the current quotation as a draft first, or keep working on it.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-secondary text-secondary-foreground hover:bg-secondary/80" onClick={() => void saveDraft()}>Save draft</AlertDialogAction>
+            <AlertDialogAction onClick={() => void saveThenNew()}>Save & open new</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -488,7 +508,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
           <SheetHeader><SheetTitle className="font-display text-2xl text-navy">Menu</SheetTitle></SheetHeader>
           <nav className="grid gap-2 px-4">
             {([
-              [FilePlus, "New Quotation", newInv],
+              [FilePlus, "New Quotation", () => setConfirmNew(true)],
               [Save, "Save Draft", saveDraft],
               [FolderOpen, `Saved Drafts (${drafts.length})`, () => setDraftsOpen(true)],
               [Copy, "Duplicate", duplicateCurrent],
