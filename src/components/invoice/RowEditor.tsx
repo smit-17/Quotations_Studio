@@ -61,7 +61,8 @@ export function RowCardEditor({ row, currency, onChange }: { row: DiamondRow; cu
   );
 }
 
-const cellIn = "h-8 px-1.5 text-xs";
+const cellIn = "h-7 px-1 text-[11px] md:text-[11px]";
+const cellCombo = "h-7 pl-1 pr-5 text-[11px] md:text-[11px]";
 /** Desktop: inline cells for one table row (excluding Sr. and action cells). */
 export function RowCells({ row, onChange }: { row: DiamondRow; onChange: Patch }) {
   const c = rowCalc(row);
@@ -69,27 +70,27 @@ export function RowCells({ row, onChange }: { row: DiamondRow; onChange: Patch }
     <Input aria-label={label} value={k === "totalWt" ? wtValue(row) : (row[k] as string) ?? ""} onChange={(e) => onChange(comboPatch(row, k, e.target.value))} className={cellIn} {...p} />
   );
   const C = (k: keyof DiamondRow, label: string, group: OptionKey) => (
-    <Combo ariaLabel={label} group={group} placeholder="—" value={(row[k] as string) ?? ""} onChange={(v) => onChange(comboPatch(row, k, v))} className={cellIn} />
+    <Combo ariaLabel={label} group={group} placeholder="—" value={(row[k] as string) ?? ""} onChange={(v) => onChange(comboPatch(row, k, v))} className={cellCombo} />
   );
   const num = (step: string) => ({ type: "number", step, min: 0, inputMode: "decimal" as const, className: `${cellIn} text-right` });
   return (
     <>
-      <td className="p-1"><div className="space-y-1">{I("description", "Description", { id: `desc-${row.id}`, placeholder: "Description" })}{I("link", "Product link", { type: "url", placeholder: "https://… (link)" })}</div></td>
-      <td className="p-1">{C("hsn", "HSN Code", "hsn")}</td>
-      <td className="p-1">{C("stone", "Stone", "stone")}</td>
-      <td className="p-1">{C("type", "Type", "type")}</td>
-      <td className="p-1">{C("shape", "Shape", "shape")}</td>
-      <td className="p-1"><div className="flex gap-1">{I("size", "Size", { placeholder: "3×4 MM" })}<div className="w-16 shrink-0">{C("sizeUnit", "Size unit", "sizeUnit")}</div></div></td>
-      <td className="p-1">{C("colour", "Colour", "colour")}</td>
-      <td className="p-1">{C("clarity", "Clarity", "clarity")}</td>
-      <td className="p-1"><div className="grid grid-cols-3 gap-1">{C("cut", "Cut", "cut")}{C("polish", "Polish", "polish")}{C("symmetry", "Symmetry", "symmetry")}</div></td>
-      <td className="p-1"><div className="space-y-1">{C("certLab", "Certificate lab", "certLab")}{I("certNo", "Certificate number", { placeholder: "Cert no." })}</div></td>
-      <td className="p-1">{C("fluorescence", "Fluorescence", "fluorescence")}</td>
-      <td className="p-1">{I("wtPerPcs", "Weight per piece (reference)", num("0.0001"))}</td>
-      <td className="p-1">{I("pcs", "Total pieces", { ...num("1"), inputMode: "numeric", min: 1 })}</td>
-      <td className="p-1">{I("totalWt", "Total weight (ct)", num("0.001"))}</td>
-      <td className="p-1">{I("pricePerCt", "Price per carat", num("0.01"))}</td>
-      <td className="px-2 text-right font-bold text-navy">{fmtNum(c.amount)}</td>
+      <td className="p-0.5"><div className="space-y-1">{I("description", "Description", { id: `desc-${row.id}`, placeholder: "Description" })}{I("link", "Product link", { type: "url", placeholder: "https://… (link)" })}</div></td>
+      <td className="p-0.5">{C("hsn", "HSN Code", "hsn")}</td>
+      <td className="p-0.5">{C("stone", "Stone", "stone")}</td>
+      <td className="p-0.5">{C("type", "Type", "type")}</td>
+      <td className="p-0.5">{C("shape", "Shape", "shape")}</td>
+      <td className="p-0.5"><div className="flex gap-1">{I("size", "Size", { placeholder: "3×4 MM" })}<div className="w-14 shrink-0">{C("sizeUnit", "Size unit", "sizeUnit")}</div></div></td>
+      <td className="p-0.5">{C("colour", "Colour", "colour")}</td>
+      <td className="p-0.5">{C("clarity", "Clarity", "clarity")}</td>
+      <td className="p-0.5"><div className="grid grid-cols-3 gap-1">{C("cut", "Cut", "cut")}{C("polish", "Polish", "polish")}{C("symmetry", "Symmetry", "symmetry")}</div></td>
+      <td className="p-0.5"><div className="space-y-1">{C("certLab", "Certificate lab", "certLab")}{I("certNo", "Certificate number", { placeholder: "Cert no." })}</div></td>
+      <td className="p-0.5">{C("fluorescence", "Fluorescence", "fluorescence")}</td>
+      <td className="p-0.5">{I("wtPerPcs", "Weight per piece (reference)", num("0.0001"))}</td>
+      <td className="p-0.5">{I("pcs", "Total pieces", { ...num("1"), inputMode: "numeric", min: 1 })}</td>
+      <td className="p-0.5">{I("totalWt", "Total weight (ct)", num("0.001"))}</td>
+      <td className="p-0.5">{I("pricePerCt", "Price per carat", num("0.01"))}</td>
+      <td className="px-1 text-right font-bold text-navy">{fmtNum(c.amount)}</td>
     </>
   );
 }
