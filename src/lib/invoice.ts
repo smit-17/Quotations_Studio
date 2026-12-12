@@ -261,12 +261,25 @@ export const rowCells = (r: DiamondRow) => {
   return [r.description, r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
     r.wtPerPcs ? fmtCt(parseFloat(r.wtPerPcs) || 0) : "", String(c.pcs), fmtCt(c.totalWt), r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : "", fmtNum(c.amount)];
 };
-export const rowHeight = (r: DiamondRow) => {
+/**
+ * Columns shown in the preview/PDF: Sr., Description, Pcs, Total Wt and Amount always; every other column
+ * only when at least one row has data in it. Widths are scaled so the table still spans the full page width.
+ */
+export const colLayout = (inv: Invoice) => {
+  const ALWAYS = new Set([0, 1, 13, 14, 16]);
+  const cells = inv.rows.map(rowCells);
+  const cols = COL_WIDTHS.map((_, i) => i).filter((i) => ALWAYS.has(i) || cells.some((c) => (c[i - 1] ?? "").trim() !== ""));
+  const total = COL_WIDTHS.reduce((a, b) => a + b, 0);
+  const kept = cols.reduce((a, i) => a + COL_WIDTHS[i]!, 0);
+  const widths = COL_WIDTHS.map((w, i) => (cols.includes(i) ? (w * total) / kept : w));
+  return { cols, widths, span: cols.filter((i) => i <= 12).length, hasPrice: cols.includes(15) };
+};
+export const rowHeight = (r: DiamondRow, widths: number[] = COL_WIDTHS) => {
   const cells = rowCells(r);
   let lines = 1;
   cells.forEach((v, k) => {
     const col = k + 1;
-    const n = wrapCount(v, COL_WIDTHS[col]! - 3, 7, col === 16) + (col === 1 && validUrl(r.link) ? 1 : 0);
+    const n = wrapCount(v, widths[col]! - 3, 7, col === 16) + (col === 1 && validUrl(r.link) ? 1 : 0);
     lines = Math.max(lines, n);
   });
   return Math.max(7, 4 + lines * ROW_LH) + 0.3;
@@ -301,7 +314,8 @@ export const paginate = (inv: Invoice) => {
   const { H, M, headerH, contHeaderH, footerH, theadH, tfootH } = PAGE;
   const first = H - M - headerH - footerH - theadH;
   const rest = H - M - contHeaderH - footerH - theadH;
-  const hs = inv.rows.map(rowHeight);
+  const { widths } = colLayout(inv);
+  const hs = inv.rows.map((r) => rowHeight(r, widths));
   const pages: number[][] = [];
   let cur: number[] = [], used = 0, avail = first;
   hs.forEach((h, i) => {

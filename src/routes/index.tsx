@@ -206,7 +206,11 @@ function Studio({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current || inFlight.current) { e.preventDefault(); } };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    // Best-effort: push pending edits to the cloud as soon as the tab is hidden or closing
+    const hide = () => { if (document.visibilityState === "hidden" && dirty.current) void flush(); };
+    window.addEventListener("pagehide", hide);
+    document.addEventListener("visibilitychange", hide);
+    return () => { window.removeEventListener("beforeunload", warn); window.removeEventListener("pagehide", hide); document.removeEventListener("visibilitychange", hide); };
   }, []);
 
   const setOptions = (o: Options) => {
@@ -361,12 +365,12 @@ function Studio({ onLogout }: { onLogout: () => void }) {
               <Button className="h-12 w-full" onClick={addRow}><Plus /> Add Diamond</Button>
               <Button variant="outline" className="h-11 w-full" onClick={() => setOptsOpen(true)}><SlidersHorizontal /> Manage Dropdown Options</Button>
             </div>
-            <div className="hidden overflow-x-auto rounded-lg border border-border lg:block">
+            <div className="hidden max-h-[60vh] overflow-auto rounded-lg border border-border lg:block">
               <table className="w-full min-w-[1900px] text-sm">
                 <thead className="bg-navy text-left text-xs text-primary-foreground">
                   <tr>
                     {([["Sr.", 40], ["Description & Link", 200], ["HSN", 100], ["Stone", 150], ["Type", 90], ["Shape", 110], ["Size", 140], ["Colour", 100], ["Clarity", 90], ["Cut / Pol / Sym", 230], ["Certificate", 130], ["Fluor.", 100], ["Wt/Pcs (ct)", 80], ["Pcs", 60], ["Total Wt (ct)", 90], [`Price/Ct`, 90], [`Amount (${inv.currency})`, 100], ["", 150]] as const).map(([h, w], i) => (
-                      <th key={i} style={{ minWidth: w }} className={`px-2 py-2 font-semibold ${i >= 12 && i < 17 ? "text-right" : ""}`}>{h}</th>
+                      <th key={i} style={{ minWidth: w }} className={`sticky top-0 z-10 bg-navy px-2 py-2 font-semibold ${i >= 12 && i < 17 ? "text-right" : ""}`}>{h}</th>
                     ))}
                   </tr>
                 </thead>

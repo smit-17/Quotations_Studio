@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import logo from "@/assets/lepdo-logo.jpg";
 import {
-  COL_HEADS, COL_WIDTHS, PAGE, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCalc, sizeText,
+  COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCalc, sizeText,
   summaryLines, termsList, NOTES_W, NOTE_LH, type Invoice,
 } from "@/lib/invoice";
 
@@ -89,12 +89,14 @@ const pad: CSSProperties = { padding: "2mm 1.5mm" };
 
 function Table({ inv, idx, showFoot, selectedId, onSelect }: { inv: Invoice; idx: number[]; showFoot: boolean; selectedId?: string | null | undefined; onSelect?: ((id: string) => void) | undefined }) {
   const t = invoiceCalc(inv);
+  const { cols, widths, span, hasPrice } = colLayout(inv);
+  const heads = COL_HEADS(inv.currency);
   return (
     <table className="w-full table-fixed border-collapse text-center" style={{ fontSize: "7pt", lineHeight: 1.15 }}>
-      <colgroup>{COL_WIDTHS.map((w, i) => <col key={i} style={{ width: `${w}mm` }} />)}</colgroup>
+      <colgroup>{cols.map((i) => <col key={i} style={{ width: `${widths[i]}mm` }} />)}</colgroup>
       <thead>
         <tr className="bg-navy text-primary-foreground" style={{ height: `${PAGE.theadH}mm` }}>
-          {COL_HEADS(inv.currency).map((h) => (
+          {cols.map((i) => heads[i]!).map((h) => (
             <th key={h} className="border-[0.2mm] border-navy font-bold" style={{ fontSize: "6.5pt", padding: "1.5mm 1mm" }}>{h}</th>
           ))}
         </tr>
@@ -116,7 +118,7 @@ function Table({ inv, idx, showFoot, selectedId, onSelect }: { inv: Invoice; idx
               </td>
               {[r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
                 r.wtPerPcs ? fmtCt(parseFloat(r.wtPerPcs) || 0) : "", String(c.pcs), fmtCt(c.totalWt),
-                r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : ""].map((v, k) => (
+                r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : ""].map((v, k) => cols.includes(k + 2) && (
                 <td key={k} className={`${cell} break-words`} style={pad}>{v}</td>
               ))}
               <td className={`${cell} font-bold text-navy`} style={pad}>{fmtNum(c.amount)}</td>
@@ -127,10 +129,10 @@ function Table({ inv, idx, showFoot, selectedId, onSelect }: { inv: Invoice; idx
       {showFoot && (
         <tfoot>
           <tr className="font-bold text-navy" style={{ height: `${PAGE.tfootH}mm` }}>
-            <td className={`${cell} border-t-navy bg-total text-left`} colSpan={13} style={{ ...pad, paddingLeft: "3mm" }}>TOTAL</td>
+            <td className={`${cell} border-t-navy bg-total text-left`} colSpan={span} style={{ ...pad, paddingLeft: "3mm" }}>TOTAL</td>
             <td className={`${cell} border-t-navy bg-total`} style={{ ...pad, fontSize: "8.5pt" }}>{t.pcs}</td>
             <td className={`${cell} border-t-navy bg-total`} style={{ ...pad, fontSize: "8.5pt" }}>{fmtCt(t.carats)}</td>
-            <td className={`${cell} border-t-navy bg-total`} />
+            {hasPrice && <td className={`${cell} border-t-navy bg-total`} />}
             <td className={`${cell} border-t-navy bg-total`} style={pad}>{fmtNum(t.subtotal)}</td>
           </tr>
         </tfoot>

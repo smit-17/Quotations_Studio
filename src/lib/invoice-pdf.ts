@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import logoUrl from "@/assets/lepdo-logo.jpg";
 import {
-  COL_HEADS, COL_WIDTHS, PAGE, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCalc, sizeText,
+  COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCalc, sizeText,
   summaryLines, termsList, NOTES_W, NOTE_LH, noteLines, type Invoice,
 } from "./invoice";
 
@@ -80,7 +80,8 @@ export async function exportInvoicePdf(inv: Invoice): Promise<string> {
   txt("Seller", W - M - 100, 63.5, 8, MUTED); txt(inv.sellerName || "-", W - M, 63.5, 8.5, INK, false, "right");
 
   // ---- Table pages (same chunks as the preview) ----
-  const head = [COL_HEADS(inv.currency)];
+  const { cols, widths, span, hasPrice } = colLayout(inv);
+  const head = [cols.map((i) => COL_HEADS(inv.currency)[i]!)];
   let finalY = 0;
   pages.forEach((idx, p) => {
     if (p > 0) { doc.addPage(); contHeader(); }
@@ -90,12 +91,12 @@ export async function exportInvoicePdf(inv: Invoice): Promise<string> {
       const c = rowCalc(r);
       return [String(i + 1), r.description, r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
         r.wtPerPcs ? fmtCt(parseFloat(r.wtPerPcs) || 0) : "", String(c.pcs), fmtCt(c.totalWt),
-        r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : "", fmtNum(c.amount)];
+        r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : "", fmtNum(c.amount)].filter((_, k) => cols.includes(k));
     });
     autoTable(doc, {
       startY: p === 0 ? M + headerH : M + contHeaderH,
       head, body,
-      foot: last ? [[{ content: "TOTAL", colSpan: 13, styles: { halign: "left", cellPadding: { left: 3, top: 2, bottom: 2, right: 1.5 } } }, String(t.pcs), fmtCt(t.carats), "", fmtNum(t.subtotal)]] : [],
+      foot: last ? [[{ content: "TOTAL", colSpan: span, styles: { halign: "left", cellPadding: { left: 3, top: 2, bottom: 2, right: 1.5 } } }, String(t.pcs), fmtCt(t.carats), ...(hasPrice ? [""] : []), fmtNum(t.subtotal)]] : [],
       showHead: "everyPage", showFoot: "lastPage",
       margin: { left: M, right: M, top: M + contHeaderH, bottom: PAGE.footerH },
       theme: "grid", tableWidth: W - 2 * M,
@@ -104,11 +105,11 @@ export async function exportInvoicePdf(inv: Invoice): Promise<string> {
       footStyles: { fillColor: TOTAL_BG, textColor: NAVY, fontStyle: "bold", lineColor: LINE, minCellHeight: PAGE.tfootH },
       bodyStyles: { fillColor: [255, 255, 255] },
       alternateRowStyles: { fillColor: STRIPE },
-      columnStyles: Object.fromEntries(COL_WIDTHS.map((w, i) => [i, { cellWidth: w, ...(i === 1 ? { halign: "left" as const } : {}), ...(i === 0 || i === 16 ? { fontStyle: "bold" as const, textColor: NAVY } : {}) }])),
+      columnStyles: Object.fromEntries(cols.map((oi, i) => [i, { cellWidth: widths[oi]!, ...(oi === 1 ? { halign: "left" as const } : {}), ...(oi === 0 || oi === 16 ? { fontStyle: "bold" as const, textColor: NAVY } : {}) }])),
       rowPageBreak: "avoid",
       didParseCell: (d) => {
-        if (d.section === "foot" && (d.column.index === 13 || d.column.index === 14)) d.cell.styles.fontSize = 8.5;
-        if (d.section === "body" && d.column.index === 1) {
+        if (d.section === "foot" && (d.column.index === span || d.column.index === span + 1)) d.cell.styles.fontSize = 8.5;
+        if (d.section === "body" && cols[d.column.index] === 1) {
           d.cell.styles.valign = "top";
           if (validUrl(inv.rows[idx[d.row.index]!]?.link ?? "")) d.cell.text = [...d.cell.text, " "];
         }
@@ -121,7 +122,7 @@ export async function exportInvoicePdf(inv: Invoice): Promise<string> {
         if (d.section === "foot") { doc.setDrawColor(...NAVY); doc.setLineWidth(0.3); doc.line(d.cell.x, d.cell.y, d.cell.x + d.cell.width, d.cell.y); }
         const r = d.section === "body" ? inv.rows[idx[d.row.index]!] : undefined;
         const url = r ? validUrl(r.link) : "";
-        if (url && d.column.index === 1) {
+        if (url && cols[d.column.index] === 1) {
           const lh = 7 * 1.15 * 0.3528;
           const y = d.cell.y + 2 + (d.cell.text.length - 1) * lh + 2.3;
           const x = d.cell.x + 1.5;
