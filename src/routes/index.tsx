@@ -16,7 +16,7 @@ import { ManageOptions } from "@/components/invoice/ManageOptions";
 import { Combo } from "@/components/invoice/Combo";
 import { OptionsContext, OPTIONS_KEY, defaultOptions, normalizeOptions, readLegacyOptions, type Options } from "@/lib/options";
 import { checkAccess, deleteDraftFn, importLocalFn, loadWorkspace, loginFn, logoutFn, saveQuotationFn, saveSettingFn, setCurrentFn, uploadLogoFn } from "@/lib/cloud";
-import { DOC_TYPES, fmtCt, fmtDate, fmtMoney, fmtNum, invoiceCalc, migrateStoneRows, newInvoice, newRow, rowCalc, uid, companyOf, builtinDefaults, COMPANY, DEFAULT_TERMS, DEFAULTS_KEY, type CompanyDefaults, type CompanyInfo, type DiamondRow, type Invoice } from "@/lib/invoice";
+import { amountText, DOC_TYPES, fmtCt, fmtDate, fmtMoney, fmtNum, invoiceCalc, migrateStoneRows, newInvoice, newRow, rowCalc, uid, companyOf, builtinDefaults, COMPANY, DEFAULT_TERMS, DEFAULTS_KEY, type CompanyDefaults, type CompanyInfo, type DiamondRow, type Invoice } from "@/lib/invoice";
 import logo from "@/assets/lepdo-logo.jpg";
 
 export const Route = createFileRoute("/")({
@@ -347,13 +347,12 @@ function Studio({ onLogout }: { onLogout: () => void }) {
             {/* Mobile / tablet: cards */}
             <div className="space-y-3 lg:hidden">
               {inv.rows.map((r, i) => {
-                const c = rowCalc(r);
                 return (
                   <div key={r.id} id={`card-${r.id}`} onFocusCapture={() => setSelected(r.id)} className={`rounded-lg border p-3 ${selected === r.id ? "border-navy/40 bg-select" : "border-border bg-card"}`}>
                     <div className="flex items-center gap-3">
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-primary-foreground">{i + 1}</span>
                       <p className="min-w-0 flex-1 truncate font-semibold text-navy">{r.description || <span className="text-muted-foreground">New item</span>}</p>
-                      <span className="text-sm font-bold text-navy">{fmtNum(c.amount)}</span>
+                      <span className="text-sm font-bold text-navy">{amountText(r)}</span>
                     </div>
                     <RowCardEditor row={r} currency={inv.currency} onChange={(p) => patchRow(r.id, p)} />
                     <div className="mt-3 grid grid-cols-4 gap-1">

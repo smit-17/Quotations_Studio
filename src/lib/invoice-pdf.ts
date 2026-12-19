@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import logoUrl from "@/assets/lepdo-logo.jpg";
 import {
-  COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCalc, sizeText,
+  COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCells, sizeText,
   summaryLines, termsList, NOTES_W, NOTE_LH, noteLines, type Invoice,
 } from "./invoice";
 
@@ -88,10 +88,7 @@ export async function exportInvoicePdf(inv: Invoice): Promise<string> {
     const last = p === pages.length - 1;
     const body = idx.map((i) => {
       const r = inv.rows[i]!;
-      const c = rowCalc(r);
-      return [String(i + 1), r.description, r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
-        r.wtPerPcs ? fmtCt(parseFloat(r.wtPerPcs) || 0) : "", String(c.pcs), fmtCt(c.totalWt),
-        r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : "", fmtNum(c.amount)].filter((_, k) => cols.includes(k));
+      return [String(i + 1), ...rowCells(r)].filter((_, k) => cols.includes(k));
     });
     autoTable(doc, {
       startY: p === 0 ? M + headerH : M + contHeaderH,

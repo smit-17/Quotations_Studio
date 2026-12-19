@@ -172,13 +172,28 @@ export const round = (x: number, d: number) => {
   return Math.round((x + Number.EPSILON) * f) / f;
 };
 
+/** A field counts as not entered when it is empty or only spaces. */
+export const isBlank = (v: string | undefined) => (v ?? "").trim() === "";
+/** Numeric value of an entered field; null when blank or not a number. Negative entries count as 0. */
+export const enteredNum = (v: string | undefined): number | null => {
+  if (isBlank(v)) return null;
+  const n = Number(String(v).trim());
+  return Number.isFinite(n) ? Math.max(0, n) : null;
+};
+
+/**
+ * Numbers used for sums. Blank fields count as 0 here, but never show as 0 or 1 in the table:
+ * the *Text helpers below keep them blank. A typed 0 stays 0 everywhere.
+ */
 export const rowCalc = (r: DiamondRow) => {
-  // A typed 0 is kept as 0; only a blank/invalid Pcs falls back to 1.
-  const rawPcs = parseFloat(r.pcs);
-  const pcs = Number.isFinite(rawPcs) && rawPcs >= 0 ? Math.floor(rawPcs) : 1;
-  // Manual Total Weight; older rows saved before this field existed keep their previous weight.
-  const totalWt = r.totalWt !== undefined ? round(num(r.totalWt), 4) : round(round(num(r.wtPerPcs), 4) * pcs, 4);
-  const amount = round(totalWt * round(num(r.pricePerCt), 2), 2);
+  const pcsN = enteredNum(r.pcs);
+  const pcs = pcsN === null ? 0 : Math.floor(pcsN);
+  const wt = enteredNum(r.wtPerPcs);
+  // Total Wt is the entered value. Legacy rows saved before this field existed (undefined) derive it from Wt/Pcs × Pcs.
+  const total = r.totalWt !== undefined ? enteredNum(r.totalWt) : (wt !== null && pcsN !== null ? round(wt, 4) * pcs : null);
+  const totalWt = total === null ? 0 : round(total, 4);
+  const price = enteredNum(r.pricePerCt);
+  const amount = price === null ? 0 : round(totalWt * round(price, 2), 2);
   return { pcs, totalWt, amount };
 };
 
@@ -258,11 +273,18 @@ export const wrapCount = (text: string, widthMm: number, pt: number, bold = fals
   }
   return Math.max(1, lines);
 };
-export const rowCells = (r: DiamondRow) => {
-  const c = rowCalc(r);
-  return [r.description, r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
-    r.wtPerPcs ? fmtCt(parseFloat(r.wtPerPcs) || 0) : "", String(c.pcs), fmtCt(c.totalWt), r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : "", fmtNum(c.amount)];
+/* Table text for the computed cells: a blank input stays blank, a typed 0 shows as 0. */
+export const wtPerPcsText = (r: DiamondRow) => { const w = enteredNum(r.wtPerPcs); return w === null ? "" : fmtCt(w); };
+export const pcsText = (r: DiamondRow) => (enteredNum(r.pcs) === null ? "" : String(rowCalc(r).pcs));
+export const totalWtText = (r: DiamondRow) => {
+  const entered = r.totalWt !== undefined ? enteredNum(r.totalWt) !== null : enteredNum(r.wtPerPcs) !== null && enteredNum(r.pcs) !== null;
+  return entered ? fmtCt(rowCalc(r).totalWt) : "";
 };
+export const priceText = (r: DiamondRow) => { const p = enteredNum(r.pricePerCt); return p === null ? "" : fmtNum(p); };
+export const amountText = (r: DiamondRow) => (totalWtText(r) === "" || enteredNum(r.pricePerCt) === null ? "" : fmtNum(rowCalc(r).amount));
+
+export const rowCells = (r: DiamondRow) => [r.description, r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
+  wtPerPcsText(r), pcsText(r), totalWtText(r), priceText(r), amountText(r)];
 /**
  * Columns shown in the preview/PDF: Sr., Description, Pcs, Total Wt and Amount always; every other column
  * only when at least one row has data in it. Widths are scaled so the table still spans the full page width.

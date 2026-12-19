@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import logo from "@/assets/lepdo-logo.jpg";
 import {
-  COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCalc, sizeText,
+  COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCells, sizeText,
   summaryLines, termsList, NOTES_W, NOTE_LH, type Invoice,
 } from "@/lib/invoice";
 
@@ -104,7 +104,7 @@ function Table({ inv, idx, showFoot, selectedId, onSelect }: { inv: Invoice; idx
       <tbody>
         {idx.map((i) => {
           const r = inv.rows[i]!;
-          const c = rowCalc(r);
+          const cells = rowCells(r);
           const bg = r.id === selectedId ? "bg-select" : i % 2 ? "bg-stripe" : "bg-paper";
           return (
             <tr key={r.id} onClick={() => onSelect?.(r.id)} className={`${bg} ${onSelect ? "cursor-pointer" : ""}`}>
@@ -116,12 +116,10 @@ function Table({ inv, idx, showFoot, selectedId, onSelect }: { inv: Invoice; idx
                     className="mt-[0.6mm] inline-block font-bold text-link underline underline-offset-[0.6mm]" style={{ fontSize: "6.8pt" }}>View Diamond ↗</a>
                 )}
               </td>
-              {[r.hsn, r.stone ?? "", r.type, r.shape ?? "", sizeText(r), r.colour, r.clarity, r.cps, r.certificate, r.fluorescence,
-                r.wtPerPcs ? fmtCt(parseFloat(r.wtPerPcs) || 0) : "", String(c.pcs), fmtCt(c.totalWt),
-                r.pricePerCt ? fmtNum(parseFloat(r.pricePerCt) || 0) : ""].map((v, k) => cols.includes(k + 2) && (
+              {cells.slice(1, 15).map((v, k) => cols.includes(k + 2) && (
                 <td key={k} className={`${cell} break-words`} style={pad}>{v}</td>
               ))}
-              <td className={`${cell} font-bold text-navy`} style={pad}>{fmtNum(c.amount)}</td>
+              <td className={`${cell} font-bold text-navy`} style={pad}>{cells[15]}</td>
             </tr>
           );
         })}

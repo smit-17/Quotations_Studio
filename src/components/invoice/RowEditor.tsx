@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { combineCert, combineCps, fmtCt, fmtNum, rowCalc, round, type DiamondRow } from "@/lib/invoice";
+import { amountText, combineCert, combineCps, enteredNum, priceText, rowCalc, round, totalWtText, type DiamondRow } from "@/lib/invoice";
 import { Combo } from "./Combo";
 import type { OptionKey } from "@/lib/options";
 
@@ -9,22 +9,22 @@ type Patch = (patch: Partial<DiamondRow>) => void;
 /** Shared change logic: keeps combined Cut/Pol/Sym + Certificate text and Stone→Type N/A behaviour. */
 const comboPatch = (row: DiamondRow, k: keyof DiamondRow, v: string): Partial<DiamondRow> => {
   const n = { ...row, [k]: v };
-  // Total Wt = Wt/Pcs × Pcs whenever either input changes; Total Wt stays manually editable afterwards.
+  // Total Wt = Wt/Pcs × Pcs, only when both are valid numbers; it stays manually editable afterwards.
   if (k === "wtPerPcs" || k === "pcs") {
-    const wt = parseFloat(n.wtPerPcs);
-    if (n.wtPerPcs.trim() !== "" && Number.isFinite(wt)) return { [k]: v, totalWt: String(round(Math.max(0, wt) * rowCalc(n).pcs, 4)) };
+    const wt = enteredNum(n.wtPerPcs), p = enteredNum(n.pcs);
+    if (wt !== null && p !== null) return { [k]: v, totalWt: String(round(wt * Math.floor(p), 4)) };
   }
   if (k === "stone") return { stone: v, ...(v === "Moissanite" || v === "Gemstone" || v === "Natural Diamond" ? { type: "N/A" } : v === "Lab-Grown Diamond" && row.type === "N/A" ? { type: "" } : {}) };
   if (k === "cut" || k === "polish" || k === "symmetry") return { [k]: v, cps: combineCps(n) };
   if (k === "certLab" || k === "certNo") return { [k]: v, certificate: combineCert(n) };
   return { [k]: v };
 };
-const wtValue = (row: DiamondRow) => (row.totalWt === undefined ? (rowCalc(row).totalWt ? String(rowCalc(row).totalWt) : "") : row.totalWt);
+/** Input value for Total Wt. Legacy rows (no saved field) show the derived weight; otherwise the entered text. */
+const wtValue = (row: DiamondRow) => (row.totalWt !== undefined ? row.totalWt : (totalWtText(row) === "" ? "" : String(rowCalc(row).totalWt)));
 
 /** Mobile / tablet: all fields editable directly inside the card. */
 export function RowCardEditor({ row, currency, onChange }: { row: DiamondRow; currency: string; onChange: Patch }) {
-  const c = rowCalc(row);
-  const F = (label: string, k: keyof DiamondRow, p: React.ComponentProps<typeof Input> = {}) => (
+  const F =(label: string, k: keyof DiamondRow, p: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <Input value={k === "totalWt" ? wtValue(row) : (row[k] as string) ?? ""} onChange={(e) => onChange(comboPatch(row, k, e.target.value))} {...p} />
@@ -60,7 +60,7 @@ export function RowCardEditor({ row, currency, onChange }: { row: DiamondRow; cu
         {F(`Price per Carat (${currency})`, "pricePerCt", { type: "number", inputMode: "decimal", step: "0.01", min: 0 })}
       </div>
       <div className="rounded-md bg-navy px-3 py-2 text-center text-sm text-primary-foreground sm:col-span-2" aria-live="polite">
-        {fmtCt(c.totalWt)} ct × {currency} {fmtNum(parseFloat(row.pricePerCt) || 0)}/ct = <b className="text-gold">{currency} {fmtNum(c.amount)}</b>
+        {totalWtText(row) || "—"} ct × {currency} {priceText(row) || "—"}/ct = <b className="text-gold">{currency} {amountText(row) || "—"}</b>
       </div>
     </div>
   );
@@ -70,8 +70,7 @@ const cellIn = "h-7 px-1 text-[11px] md:text-[11px]";
 const cellCombo = "h-7 pl-1 pr-5 text-[11px] md:text-[11px]";
 /** Desktop: inline cells for one table row (excluding Sr. and action cells). */
 export function RowCells({ row, onChange }: { row: DiamondRow; onChange: Patch }) {
-  const c = rowCalc(row);
-  const I = (k: keyof DiamondRow, label: string, p: React.ComponentProps<typeof Input> = {}) => (
+  const I =(k: keyof DiamondRow, label: string, p: React.ComponentProps<typeof Input> = {}) => (
     <Input aria-label={label} value={k === "totalWt" ? wtValue(row) : (row[k] as string) ?? ""} onChange={(e) => onChange(comboPatch(row, k, e.target.value))} className={cellIn} {...p} />
   );
   const C = (k: keyof DiamondRow, label: string, group: OptionKey) => (
@@ -95,7 +94,7 @@ export function RowCells({ row, onChange }: { row: DiamondRow; onChange: Patch }
       <td className="p-0.5">{I("pcs", "Total pieces", { ...num("1"), inputMode: "numeric", min: 0 })}</td>
       <td className="p-0.5">{I("totalWt", "Total weight (ct)", num("0.001"))}</td>
       <td className="p-0.5">{I("pricePerCt", "Price per carat", num("0.01"))}</td>
-      <td className="px-1 text-right font-bold text-navy">{fmtNum(c.amount)}</td>
+      <td className="px-1 text-right font-bold text-navy">{amountText(row)}</td>
     </>
   );
 }
