@@ -173,7 +173,9 @@ export const round = (x: number, d: number) => {
 };
 
 export const rowCalc = (r: DiamondRow) => {
-  const pcs = Math.max(1, Math.floor(num(r.pcs)) || 1);
+  // A typed 0 is kept as 0; only a blank/invalid Pcs falls back to 1.
+  const rawPcs = parseFloat(r.pcs);
+  const pcs = Number.isFinite(rawPcs) && rawPcs >= 0 ? Math.floor(rawPcs) : 1;
   // Manual Total Weight; older rows saved before this field existed keep their previous weight.
   const totalWt = r.totalWt !== undefined ? round(num(r.totalWt), 4) : round(round(num(r.wtPerPcs), 4) * pcs, 4);
   const amount = round(totalWt * round(num(r.pricePerCt), 2), 2);

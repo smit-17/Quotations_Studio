@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { combineCert, combineCps, fmtCt, fmtNum, rowCalc, type DiamondRow } from "@/lib/invoice";
+import { combineCert, combineCps, fmtCt, fmtNum, rowCalc, round, type DiamondRow } from "@/lib/invoice";
 import { Combo } from "./Combo";
 import type { OptionKey } from "@/lib/options";
 
@@ -9,6 +9,11 @@ type Patch = (patch: Partial<DiamondRow>) => void;
 /** Shared change logic: keeps combined Cut/Pol/Sym + Certificate text and Stone→Type N/A behaviour. */
 const comboPatch = (row: DiamondRow, k: keyof DiamondRow, v: string): Partial<DiamondRow> => {
   const n = { ...row, [k]: v };
+  // Total Wt = Wt/Pcs × Pcs whenever either input changes; Total Wt stays manually editable afterwards.
+  if (k === "wtPerPcs" || k === "pcs") {
+    const wt = parseFloat(n.wtPerPcs);
+    if (n.wtPerPcs.trim() !== "" && Number.isFinite(wt)) return { [k]: v, totalWt: String(round(Math.max(0, wt) * rowCalc(n).pcs, 4)) };
+  }
   if (k === "stone") return { stone: v, ...(v === "Moissanite" || v === "Gemstone" || v === "Natural Diamond" ? { type: "N/A" } : v === "Lab-Grown Diamond" && row.type === "N/A" ? { type: "" } : {}) };
   if (k === "cut" || k === "polish" || k === "symmetry") return { [k]: v, cps: combineCps(n) };
   if (k === "certLab" || k === "certNo") return { [k]: v, certificate: combineCert(n) };
@@ -50,7 +55,7 @@ export function RowCardEditor({ row, currency, onChange }: { row: DiamondRow; cu
       {F("Certificate Number", "certNo")}
       <div className="grid grid-cols-2 gap-2 sm:col-span-2">
         {F("Weight per Piece (ct) — reference only", "wtPerPcs", { type: "number", inputMode: "decimal", step: "0.0001", min: 0 })}
-        {F("Total Pieces", "pcs", { type: "number", inputMode: "numeric", step: "1", min: 1 })}
+        {F("Total Pieces", "pcs", { type: "number", inputMode: "numeric", step: "1", min: 0 })}
         {F("Total Weight (ct)", "totalWt", { type: "number", inputMode: "decimal", step: "0.001", min: 0, placeholder: "0.000" })}
         {F(`Price per Carat (${currency})`, "pricePerCt", { type: "number", inputMode: "decimal", step: "0.01", min: 0 })}
       </div>
@@ -87,7 +92,7 @@ export function RowCells({ row, onChange }: { row: DiamondRow; onChange: Patch }
       <td className="p-0.5"><div className="space-y-1">{C("certLab", "Certificate lab", "certLab")}{I("certNo", "Certificate number", { placeholder: "Cert no." })}</div></td>
       <td className="p-0.5">{C("fluorescence", "Fluorescence", "fluorescence")}</td>
       <td className="p-0.5">{I("wtPerPcs", "Weight per piece (reference)", num("0.0001"))}</td>
-      <td className="p-0.5">{I("pcs", "Total pieces", { ...num("1"), inputMode: "numeric", min: 1 })}</td>
+      <td className="p-0.5">{I("pcs", "Total pieces", { ...num("1"), inputMode: "numeric", min: 0 })}</td>
       <td className="p-0.5">{I("totalWt", "Total weight (ct)", num("0.001"))}</td>
       <td className="p-0.5">{I("pricePerCt", "Price per carat", num("0.01"))}</td>
       <td className="px-1 text-right font-bold text-navy">{fmtNum(c.amount)}</td>
