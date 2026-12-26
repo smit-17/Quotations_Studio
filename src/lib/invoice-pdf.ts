@@ -7,15 +7,15 @@ import {
 } from "./invoice";
 
 type RGB = [number, number, number];
-const NAVY: RGB = [45, 45, 97];
-const GOLD: RGB = [226, 174, 64];
-const TOTAL_BG: RGB = [232, 236, 244];
-const INK: RGB = [30, 41, 59];
+const NAVY: RGB = [35, 41, 168];
+const GOLD: RGB = [255, 155, 41];
+const TOTAL_BG: RGB = [233, 234, 246];
+const INK: RGB = [26, 26, 26];
 const MUTED: RGB = [110, 112, 135];
 const STRIPE: RGB = [246, 247, 250];
 const LINE: RGB = [226, 229, 236];
 const { W, H, M, headerH, contHeaderH } = PAGE;
-const LINK: RGB = [29, 78, 216];
+const LINK: RGB = [53, 92, 245];
 
 async function toDataUrl(url: string) {
   const blob = await (await fetch(url)).blob();
