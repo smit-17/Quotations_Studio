@@ -83,8 +83,8 @@ export const DEFAULT_TERMS = [
 export const COMPANY: CompanyInfo = {
   name: "LEPDO",
   logo: "",
-  logoW: 1128,
-  logoH: 546,
+  logoW: 1380,
+  logoH: 596,
   website: "lepdodiamonds.com",
   thanks1: "Thank you for your trust in LEPDO.",
   thanks2: "Together, we grow through trust, quality and lasting partnerships.",
@@ -102,7 +102,7 @@ export const builtinDefaults = (): CompanyDefaults => ({ company: { ...COMPANY }
 export const companyOf = (inv: Invoice): CompanyInfo => ({ ...COMPANY, ...inv.company });
 /** Logo box (mm) fitted inside 44 × 22 keeping proportions */
 export const logoBox = (c: CompanyInfo) => {
-  const ar = c.logoW > 0 && c.logoH > 0 ? c.logoW / c.logoH : 1128 / 546;
+  const ar = c.logoW > 0 && c.logoH > 0 ? c.logoW / c.logoH : 1380 / 596;
   let w = 44, h = w / ar;
   if (h > 22) { h = 22; w = h * ar; }
   return { w, h };
