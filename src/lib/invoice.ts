@@ -39,6 +39,8 @@ export type Invoice = {
   discountType: "percent" | "fixed";
   discountValue: string;
   shipping: string;
+  /** Optional free-text shipping partner (e.g. UPS, FedEx). Shown as "Shipping Charges (name)" when set. */
+  shippingPartner?: string;
   otherLabel: string;
   otherCharges: string;
   showSecondary: boolean;
@@ -317,7 +319,8 @@ export const summaryLines = (inv: Invoice) => {
   const t = invoiceCalc(inv);
   const lines: [string, string][] = [["Subtotal", fmtMoney(t.subtotal, inv.currency)]];
   if (t.discount > 0) lines.push([`Discount${inv.discountType === "percent" ? ` (${inv.discountValue}%)` : ""}`, `- ${fmtMoney(t.discount, inv.currency)}`]);
-  if (t.shipping > 0) lines.push(["Shipping Charges", fmtMoney(t.shipping, inv.currency)]);
+  const partner = (inv.shippingPartner ?? "").trim();
+  if (t.shipping > 0) lines.push([`Shipping Charges${partner ? ` (${partner})` : ""}`, fmtMoney(t.shipping, inv.currency)]);
   if (t.other > 0) lines.push([inv.otherLabel || "Other Charges", fmtMoney(t.other, inv.currency)]);
   return lines;
 };

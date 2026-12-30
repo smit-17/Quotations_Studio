@@ -255,7 +255,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
     markDraftNext.current = true;
     if (await flush()) toast.success("Draft saved to cloud"); else toast.error("Draft not saved — please retry");
   };
-  const duplicateCurrent = async () => { if (await switchTo({ ...invRef.current, id: uid(), invoiceNumber: `${invRef.current.invoiceNumber}-COPY`, rows: invRef.current.rows.map((r) => ({ ...r })), updatedAt: Date.now() }, true)) toast.success("Duplicated — now editing the copy"); };
+  const duplicateCurrent = async () => { if (await switchTo({ ...invRef.current, id: uid(), invoiceNumber: `${invRef.current.invoiceNumber}-COPY`, rows: invRef.current.rows.map((r) => ({ ...r })), shippingPartner: "", updatedAt: Date.now() }, true)) toast.success("Duplicated — now editing the copy"); };
   const saveThenNew = async () => {
     markDraftNext.current = true;
     if (!(await flush())) { toast.error("Draft not saved — please retry"); return; }
@@ -267,7 +267,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
   const draftMatches = draftQ
     ? drafts.filter((d) => (d.customerName || "").toLowerCase().includes(draftQ) || (d.invoiceNumber || "").toLowerCase().includes(draftQ))
     : drafts;
-  const openDraft = async (d: Invoice) => { setDraftsOpen(false); if (await switchTo(d, false)) toast.success(`Loaded ${d.invoiceNumber}`); };
+  const openDraft = async (d: Invoice) => { setDraftsOpen(false); if (await switchTo({ ...d, shippingPartner: "" }, false)) toast.success(`Loaded ${d.invoiceNumber}`); };
   const deleteDraft = async (d: Invoice) => {
     try { await deleteDraftFn({ data: { id: d.id, isCurrent: d.id === invRef.current.id } }); setDrafts((ds) => ds.filter((x) => x.id !== d.id)); }
     catch { toast.error("Could not delete the draft — please retry"); }
@@ -436,6 +436,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
               <Field label="Shipping charges"><Input type="number" inputMode="decimal" min={0} value={inv.shipping} onChange={(e) => set("shipping", e.target.value)} /></Field>
+              <Field label="Shipping partner (optional)"><Input value={inv.shippingPartner ?? ""} placeholder="e.g. UPS, FedEx, DHL, Aramex" onChange={(e) => set("shippingPartner", e.target.value)} /></Field>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Field label="Other charges label"><Input value={inv.otherLabel} onChange={(e) => set("otherLabel", e.target.value)} /></Field>
                 <Field label="Amount"><Input type="number" inputMode="decimal" min={0} value={inv.otherCharges} onChange={(e) => set("otherCharges", e.target.value)} /></Field>

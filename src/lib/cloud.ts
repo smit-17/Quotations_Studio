@@ -93,8 +93,11 @@ export async function loadWorkspace() {
   };
 }
 
-export const saveQuotationFn = ({ data }: { data: { inv: Invoice; expected: number; markDraft?: boolean; makeCurrent?: boolean } }) =>
-  call<{ conflict: true } | { version: number }>("save", data);
+export const saveQuotationFn = ({ data }: { data: { inv: Invoice; expected: number; markDraft?: boolean; makeCurrent?: boolean } }) => {
+  // Shipping partner is a frontend-only, per-session field: never sent to the cloud.
+  const { shippingPartner: _shippingPartner, ...inv } = data.inv;
+  return call<{ conflict: true } | { version: number }>("save", { ...data, inv: inv as Invoice });
+};
 
 export const setCurrentFn = ({ data }: { data: { id: string; discardId?: string } }) => call("set_current", data);
 export const deleteDraftFn = ({ data }: { data: { id: string; isCurrent: boolean } }) => call("delete_draft", data);
