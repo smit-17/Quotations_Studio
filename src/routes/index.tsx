@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Cloud, CloudOff, Loader2, Lock, LogOut, Copy, Download, FilePlus, FolderOpen, Maximize2, Menu, Minimize2, ZoomIn, ZoomOut, Expand, ExternalLink, Plus, Printer, RotateCcw, Save, Settings2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Cloud, CloudOff, Loader2, Lock, LogOut, Copy, Download, FilePlus, FolderOpen, Maximize2, Menu, Minimize2, ZoomIn, ZoomOut, Expand, ExternalLink, Plus, Printer, RotateCcw, Save, Search, Settings2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,6 +93,7 @@ function Studio({ onLogout }: { onLogout: () => void }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [draftQuery, setDraftQuery] = useState("");
   const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -262,6 +263,10 @@ function Studio({ onLogout }: { onLogout: () => void }) {
   };
   const newInv = async () => { if (await switchTo(newInvoice(defaults), true)) toast("New quotation started"); };
   const resetForm = async () => { if (await switchTo(newInvoice(defaults), true)) toast("Form reset"); };
+  const draftQ = draftQuery.trim().toLowerCase();
+  const draftMatches = draftQ
+    ? drafts.filter((d) => (d.customerName || "").toLowerCase().includes(draftQ) || (d.invoiceNumber || "").toLowerCase().includes(draftQ))
+    : drafts;
   const openDraft = async (d: Invoice) => { setDraftsOpen(false); if (await switchTo(d, false)) toast.success(`Loaded ${d.invoiceNumber}`); };
   const deleteDraft = async (d: Invoice) => {
     try { await deleteDraftFn({ data: { id: d.id, isCurrent: d.id === invRef.current.id } }); setDrafts((ds) => ds.filter((x) => x.id !== d.id)); }
@@ -529,19 +534,35 @@ function Studio({ onLogout }: { onLogout: () => void }) {
       </Sheet>
 
       <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}>
-        <SheetContent>
-          <SheetHeader><SheetTitle className="font-display text-2xl text-navy">Drafts</SheetTitle></SheetHeader>
-          <div className="space-y-2 px-4">
-            {drafts.length === 0 && <p className="text-sm text-muted-foreground">No drafts yet. Use “Save draft” to keep a copy.</p>}
-            {drafts.map((d) => (
-              <div key={d.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
-                <button className="min-w-0 flex-1 text-left" onClick={() => void openDraft(d)}>
-                  <p className="truncate text-sm font-semibold">{d.invoiceNumber} · {d.customerName || "No customer"}</p>
-                  <p className="text-xs text-muted-foreground">{fmtDate(d.invoiceDate)} · {fmtMoney(invoiceCalc(d).grand, d.currency)}</p>
-                </button>
-                <IconBtn icon={Trash2} label="Delete draft" onClick={() => void deleteDraft(d)} />
-              </div>
-            ))}
+        <SheetContent className="flex flex-col gap-0 overflow-hidden pb-0">
+          <div className="shrink-0 space-y-3">
+            <SheetHeader><SheetTitle className="font-display text-2xl text-navy">Drafts</SheetTitle></SheetHeader>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={draftQuery}
+                onChange={(e) => setDraftQuery(e.target.value)}
+                placeholder="Search by customer name or quotation number..."
+                aria-label="Search drafts"
+                className="pl-9"
+              />
+            </div>
+          </div>
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-6 pr-1">
+            <div className="space-y-2">
+              {drafts.length === 0 && <p className="text-sm text-muted-foreground">No drafts yet. Use “Save draft” to keep a copy.</p>}
+              {drafts.length > 0 && draftMatches.length === 0 && <p className="text-sm text-muted-foreground">No matching drafts found</p>}
+              {draftMatches.map((d) => (
+                <div key={d.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
+                  <button className="min-w-0 flex-1 text-left" onClick={() => void openDraft(d)}>
+                    <p className="truncate text-sm font-semibold">{d.invoiceNumber} · {d.customerName || "No customer"}</p>
+                    <p className="text-xs text-muted-foreground">{fmtDate(d.invoiceDate)} · {fmtMoney(invoiceCalc(d).grand, d.currency)}</p>
+                  </button>
+                  <IconBtn icon={Trash2} label="Delete draft" onClick={() => void deleteDraft(d)} />
+                </div>
+              ))}
+            </div>
           </div>
         </SheetContent>
       </Sheet>
