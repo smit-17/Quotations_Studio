@@ -3,7 +3,7 @@ import autoTable from "jspdf-autotable";
 import logoUrl from "@/assets/lepdo-logo.jpg";
 import {
   COL_HEADS, PAGE, colLayout, companyOf, logoBox, validUrl, websiteUrl, fmtCt, docTitle, fmtDate, fmtMoney, fmtNum, invoiceCalc, paginate, rowCells, sizeText,
-  summaryLines, termsList, NOTES_W, NOTE_LH, noteLines, type Invoice,
+  summaryLines, termsList, NOTES_W, NOTE_LH, noteLines, CONTENT_BOTTOM, type Invoice,
 } from "./invoice";
 
 type RGB = [number, number, number];
@@ -95,7 +95,7 @@ export async function exportInvoicePdf(inv: Invoice): Promise<string> {
       head, body,
       foot: last ? [[{ content: "TOTAL", colSpan: span, styles: { halign: "left", cellPadding: { left: 3, top: 2, bottom: 2, right: 1.5 } } }, String(t.pcs), fmtCt(t.carats), ...(hasPrice ? [""] : []), fmtNum(t.subtotal)]] : [],
       showHead: "everyPage", showFoot: "lastPage",
-      margin: { left: M, right: M, top: M + contHeaderH, bottom: PAGE.footerH },
+      margin: { left: M, right: M, top: M + contHeaderH, bottom: H - CONTENT_BOTTOM },
       theme: "grid", tableWidth: W - 2 * M,
       styles: { font: "helvetica", fontSize: 7, textColor: INK, cellPadding: { top: 2, bottom: 2, left: 1.5, right: 1.5 }, lineColor: LINE, lineWidth: 0.2, halign: "center", valign: "middle", overflow: "linebreak", minCellHeight: 7 },
       headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 6.5, lineColor: NAVY, minCellHeight: PAGE.theadH, cellPadding: { top: 1.5, bottom: 1.5, left: 1, right: 1 } },

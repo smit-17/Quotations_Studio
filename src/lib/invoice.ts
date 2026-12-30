@@ -1,3 +1,4 @@
+import { jsPDF } from "jspdf";
 export type DiamondRow = {
   id: string;
   description: string;
@@ -252,27 +253,27 @@ export const migrateStoneRows = (inv: Invoice): Invoice => ({
 export const termsList = (t: string) => t.split("\n").map((s) => s.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean);
 
 /* ---------- Shared page layout (mm) — used by both the preview and the PDF so page breaks match ---------- */
-export const PAGE = { W: 297, H: 210, M: 12, headerH: 60, contHeaderH: 16, footerH: 13, theadH: 9, tfootH: 7 };
+export const PAGE = { W: 297, H: 210, M: 12, headerH: 60, contHeaderH: 16, theadH: 9, tfootH: 7 };
 export const COL_WIDTHS = [6, 30, 15, 22, 11, 16, 13, 12, 12, 20, 24, 14, 15, 8, 16, 19, 20];
 export const COL_HEADS = (cur: string) => ["Sr.", "Description & Link", "HSN Code", "Stone", "Type", "Shape", "Size", "Colour", "Clarity", "Cut / Pol / Sym", "Certificate", "Fluor.", "Wt/Pcs (ct)", "Pcs", "Total Wt (ct)", `Price/Ct (${cur})`, `Amount (${cur})`];
 /** Table body line height (mm) for 7pt text at 1.15 line-height; preview uses the same. */
 export const ROW_LH = 7 * 1.15 * 0.3528;
-/** Space reserved above the footer on the final page for the gratitude message */
-export const THANKS_H = 13;
+/** Table content must end above this y (mm): 4mm clear of the footer rule at H-10. */
+export const CONTENT_BOTTOM = PAGE.H - 14;
+/** On the final page with a gratitude message, the summary must end above this y (mm). */
+export const CONTENT_BOTTOM_THANKS = PAGE.H - 23;
 
-/** Greedy word-wrap estimate using Helvetica average glyph width (slightly conservative). */
+/**
+ * Number of lines text takes when wrapped to widthMm at pt (Helvetica, same metrics as the PDF).
+ * Uses jsPDF's own word-wrap so the preview and the PDF agree on every row height.
+ */
+let measurer: jsPDF | undefined;
 export const wrapCount = (text: string, widthMm: number, pt: number, bold = false) => {
-  const charW = pt * 0.3528 * (bold ? 0.56 : 0.52);
-  const cap = Math.max(1, Math.floor(widthMm / charW));
+  const doc = (measurer ??= new jsPDF({ unit: "mm", format: "a4" }));
+  doc.setFont("helvetica", bold ? "bold" : "normal");
+  doc.setFontSize(pt);
   let lines = 0;
-  for (const para of (text || "").split("\n")) {
-    let len = 0; lines++;
-    for (const w of para.split(/\s+/).filter(Boolean)) {
-      if (len === 0) { len = w.length; while (len > cap) { lines++; len -= cap; } }
-      else if (len + 1 + w.length <= cap) len += 1 + w.length;
-      else { lines++; len = w.length; while (len > cap) { lines++; len -= cap; } }
-    }
-  }
+  for (const para of (text || "").split("\n")) lines += Math.max(1, doc.splitTextToSize(para, widthMm).length);
   return Math.max(1, lines);
 };
 /* Table text for the computed cells: a blank input stays blank, a typed 0 shows as 0. */
@@ -300,15 +301,19 @@ export const colLayout = (inv: Invoice) => {
   const widths = COL_WIDTHS.map((w, i) => (cols.includes(i) ? (w * total) / kept : w));
   return { cols, widths, span: cols.filter((i) => i <= 12).length, hasPrice: cols.includes(15) };
 };
+/** Height of the "View Diamond ↗" line under a description, measured in the preview (incl. its top gap). */
+const LINK_LINE_MM = 3.4;
+/** Rendered height (mm) of one table row, including its 0.3mm border. Used to paginate the PDF and preview alike. */
 export const rowHeight = (r: DiamondRow, widths: number[] = COL_WIDTHS) => {
   const cells = rowCells(r);
-  let lines = 1;
+  let otherLines = 1;
   cells.forEach((v, k) => {
-    const col = k + 1;
-    const n = wrapCount(v, widths[col]! - 3, 7, col === 16) + (col === 1 && validUrl(r.link) ? 1 : 0);
-    lines = Math.max(lines, n);
+    if (k === 0) return;
+    otherLines = Math.max(otherLines, wrapCount(v, widths[k + 1]! - 3, 7, k === 15));
   });
-  return Math.max(7, 4 + lines * ROW_LH) + 0.3;
+  const descLines = wrapCount(cells[0] ?? "", widths[1]! - 3, 7);
+  const descH = 4 + descLines * ROW_LH + (validUrl(r.link) ? LINK_LINE_MM : 0);
+  return Math.max(7, 4 + otherLines * ROW_LH, descH) + 0.3;
 };
 
 export const NOTES_W = 150;
@@ -324,39 +329,44 @@ export const summaryLines = (inv: Invoice) => {
   if (t.other > 0) lines.push([inv.otherLabel || "Other Charges", fmtMoney(t.other, inv.currency)]);
   return lines;
 };
-/** Height of notes + summary block, including the 6mm gap above it and the gratitude reservation. */
-export const summaryBlockH = (inv: Invoice) => {
+/** Height of the terms/summary block (excluding the 6mm gap above it), as drawn in the PDF and preview. */
+export const summaryH = (inv: Invoice) => {
   const t = invoiceCalc(inv);
-  const sum = summaryLines(inv).length * 6 + 12 + (inv.showSecondary && t.rate > 0 ? 7 : 0);
-  const terms = 8 + termsList(inv.terms).reduce((a, s, i) => a + noteLines(s, i) * NOTE_LH + 1, 0);
-  return 6 + Math.max(sum, terms) + THANKS_H;
+  const terms = 10 + termsList(inv.terms).reduce((a, s, i) => a + noteLines(s, i) * NOTE_LH + 1, 0);
+  const totals = summaryLines(inv).length * 6 + 12 + (inv.showSecondary && t.rate > 0 ? 6 : 0);
+  return Math.max(terms, totals);
 };
 
 /**
- * Split rows into pages using estimated rendered heights. Totals/summary appear once after the
- * last row; if they don't fit, the last row moves to the next page with them (never a lone summary page
- * unless a single row can't share the page).
+ * Split rows into pages using rendered row heights: each page takes as many whole rows as fit, the
+ * TOTAL row follows the last item, and the terms/totals follow it when they fit (otherwise they start the
+ * next page). Used by both the preview and the PDF so the two always match.
  */
 export const paginate = (inv: Invoice) => {
-  const { H, M, headerH, contHeaderH, footerH, theadH, tfootH } = PAGE;
-  const first = H - M - headerH - footerH - theadH;
-  const rest = H - M - contHeaderH - footerH - theadH;
+  const { H, M, headerH, contHeaderH, theadH, tfootH } = PAGE;
+  const co = companyOf(inv);
+  const lastBottom = co.thanks1 || co.thanks2 ? CONTENT_BOTTOM_THANKS : CONTENT_BOTTOM;
+  const firstTop = M + headerH, contTop = M + contHeaderH;
+  /** Vertical room for body rows on a page that starts at `top` and must end at `bottom` (table head repeats on each page). */
+  const room = (top: number, bottom: number) => bottom - top - theadH;
   const { widths } = colLayout(inv);
   const hs = inv.rows.map((r) => rowHeight(r, widths));
+
+  // Greedy fill: each page takes as many whole rows as fit.
   const pages: number[][] = [];
-  let cur: number[] = [], used = 0, avail = first;
+  let cur: number[] = [], used = 0, top = firstTop;
   hs.forEach((h, i) => {
-    if (cur.length && used + h > avail) { pages.push(cur); cur = []; used = 0; avail = rest; }
+    if (cur.length && used + h > room(top, CONTENT_BOTTOM)) { pages.push(cur); cur = []; used = 0; top = contTop; }
     cur.push(i); used += h;
   });
-  const tail = tfootH + summaryBlockH(inv);
-  let summarySeparate = false;
-  if (used + tail > avail) {
-    const lastIdx = cur[cur.length - 1];
-    if (cur.length > 1 && lastIdx !== undefined && hs[lastIdx]! + tail <= rest) {
-      cur.pop(); pages.push(cur); cur = [lastIdx];
-    } else if (cur.length) summarySeparate = true;
+
+  // The TOTAL row always sits under the last item (moving that item to a new page only if the total cannot fit).
+  while (cur.length > 1 && used + tfootH > room(top, lastBottom)) {
+    const moved = cur.pop()!;
+    pages.push(cur); cur = [moved]; used = hs[moved]!; top = contTop;
   }
+  // Terms + totals follow right after the last item when they fit; otherwise they start a new page.
+  const summarySeparate = used + tfootH + 6 + summaryH(inv) > room(top, lastBottom);
   pages.push(cur);
   return { pages, summarySeparate, total: pages.length + (summarySeparate ? 1 : 0) };
 };
